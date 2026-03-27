@@ -1,0 +1,3113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="adaptive" data-generation="gen_z" data-reduced-motion="false">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LumaNav – Intelligent Navigation System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   CSS DESIGN TOKENS
+   ============================================================ */
+:root {
+  /* Base Colors */
+  --bg-base:        #070D1A;
+  --bg-surface-1:   #0D1829;
+  --bg-surface-2:   #132036;
+  --bg-surface-3:   #1A2940;
+  --border-subtle:  rgba(30,48,80,0.9);
+  --border-active:  rgba(42,69,112,0.9);
+
+  /* Accents */
+  --electric-blue:  #3D9EFF;
+  --blue-glow:      rgba(61,158,255,0.35);
+  --blue-glow-sm:   rgba(61,158,255,0.15);
+  --mint:           #4DFFD2;
+  --mint-glow:      rgba(77,255,210,0.30);
+  --violet:         #9B8FFF;
+  --violet-glow:    rgba(155,143,255,0.25);
+  --warm-white:     #E8F0FF;
+  --cool-gray:      #8A9BB5;
+  --muted-blue:     #3A5070;
+
+  /* Trail (adaptive per generation) */
+  --trail-primary:    #4DFFD2;
+  --trail-secondary:  #3D9EFF;
+  --trail-glow:       rgba(77,255,210,0.7);
+
+  /* Semantic */
+  --error:   #FF5C6A;
+  --success:  #4DFFD2;
+  --warning:  #FFB547;
+
+  /* Typography */
+  --font-display: 'Syne', sans-serif;
+  --font-body:    'DM Sans', sans-serif;
+  --font-mono:    'JetBrains Mono', monospace;
+
+  /* Spacing */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;
+  --space-4: 16px; --space-5: 20px; --space-6: 24px;
+  --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --space-16: 64px;
+
+  /* Motion */
+  --ease-quick:    cubic-bezier(0.25,0.46,0.45,0.94);
+  --ease-standard: cubic-bezier(0.32,0,0.17,1);
+  --ease-spring:   cubic-bezier(0.34,1.56,0.64,1);
+  --ease-dramatic: cubic-bezier(0.16,1,0.3,1);
+
+  --dur-quick:    150ms;
+  --dur-standard: 250ms;
+  --dur-smooth:   350ms;
+  --dur-dramatic: 500ms;
+
+  /* Particle system variables */
+  --particle-count: 8;
+  --particle-speed: 1.0;
+  --particle-size: 4px;
+  --trail-intensity: 0.85;
+  --magnet-strength: 1.0;
+}
+
+/* Generation themes */
+[data-generation="gen_alpha"] {
+  --trail-primary:   #4DFFD2;
+  --trail-secondary: #FFD94D;
+  --trail-glow:      rgba(77,255,210,0.8);
+  --electric-blue:   #00E5FF;
+  --particle-count:  14;
+  --particle-speed:  1.6;
+}
+[data-generation="gen_z"] {
+  --trail-primary:   #9B8FFF;
+  --trail-secondary: #3D9EFF;
+  --trail-glow:      rgba(155,143,255,0.7);
+  --particle-count:  9;
+  --particle-speed:  1.0;
+}
+[data-generation="millennial"] {
+  --trail-primary:   #E8F0FF;
+  --trail-secondary: #3D9EFF;
+  --trail-glow:      rgba(232,240,255,0.5);
+  --particle-count:  5;
+  --particle-speed:  0.75;
+}
+[data-generation="boomer"] {
+  --trail-primary:   #3D9EFF;
+  --trail-secondary: #8A9BB5;
+  --trail-glow:      rgba(61,158,255,0.45);
+  --particle-count:  3;
+  --particle-speed:  0.55;
+}
+
+/* Reduced motion override */
+[data-reduced-motion="true"] * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* ============================================================
+   GLOBAL RESET + BASE
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-base);
+  color: var(--warm-white);
+  overflow-x: hidden;
+  cursor: none;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hide scrollbar but allow scroll */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: var(--border-active); border-radius: 2px; }
+
+/* ============================================================
+   CANVAS LAYERS
+   ============================================================ */
+#heatmap-canvas,
+#particle-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+#heatmap-canvas { z-index: 1; opacity: 0.18; mix-blend-mode: screen; }
+#particle-canvas { z-index: 2; mix-blend-mode: screen; }
+
+/* ============================================================
+   CURSOR OVERLAY
+   ============================================================ */
+#cursor-outer {
+  position: fixed;
+  width: var(--cursor-outer-size, 28px); height: var(--cursor-outer-size, 28px);
+  border: 1.5px solid var(--electric-blue);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%,-50%);
+  transition: width var(--dur-quick) var(--ease-spring),
+              height var(--dur-quick) var(--ease-spring),
+              border-color var(--dur-standard) ease,
+              opacity var(--dur-quick) ease;
+  box-shadow: 0 0 12px var(--blue-glow-sm),
+              inset 0 0 8px rgba(61,158,255,0.06);
+  will-change: transform;
+}
+#cursor-inner {
+  position: fixed;
+  width: var(--cursor-inner-size, 5px); height: var(--cursor-inner-size, 5px);
+  background: var(--trail-primary);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 10000;
+  transform: translate(-50%,-50%);
+  box-shadow: 0 0 8px var(--trail-glow),
+              0 0 16px var(--trail-glow);
+  will-change: transform;
+  transition: background var(--dur-standard) ease,
+              box-shadow var(--dur-standard) ease;
+}
+.cursor-hover #cursor-outer {
+  width: 44px; height: 44px;
+  border-color: var(--trail-primary);
+  box-shadow: 0 0 20px var(--trail-glow);
+}
+.cursor-click #cursor-outer {
+  width: 18px; height: 18px;
+  opacity: 0.5;
+}
+[data-reduced-motion="true"] #cursor-outer,
+[data-reduced-motion="true"] #cursor-inner {
+  display: none;
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+#app {
+  position: relative;
+  z-index: 10;
+  min-height: 100vh;
+}
+
+/* ============================================================
+   NAVIGATION BAR
+   ============================================================ */
+#navbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-8);
+  background: rgba(13,24,41,0.82);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 0 rgba(61,158,255,0.07), 0 8px 32px rgba(7,13,26,0.4);
+  z-index: 100;
+}
+
+.nav-logo {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  color: var(--warm-white);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: none;
+}
+.nav-logo-icon {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--electric-blue), var(--trail-primary));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  box-shadow: 0 0 14px var(--blue-glow);
+  transition: box-shadow var(--dur-standard) ease;
+}
+.nav-logo:hover .nav-logo-icon {
+  box-shadow: 0 0 24px var(--blue-glow), 0 0 48px rgba(61,158,255,0.2);
+}
+.nav-logo span { color: var(--electric-blue); }
+
+.nav-items {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+}
+.nav-item a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px 15px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--cool-gray);
+  text-decoration: none;
+  cursor: none;
+  transition: color var(--dur-quick) ease,
+              background var(--dur-quick) ease,
+              text-shadow var(--dur-standard) ease;
+  position: relative;
+}
+.nav-item a:hover,
+.nav-item a.active {
+  color: var(--warm-white);
+  background: rgba(61,158,255,0.08);
+}
+.nav-item a.active {
+  color: var(--electric-blue);
+  text-shadow: 0 0 16px var(--blue-glow);
+}
+.nav-item a::after {
+  content: '';
+  position: absolute;
+  bottom: 2px; left: 15px; right: 15px;
+  height: 1.5px;
+  background: var(--trail-primary);
+  border-radius: 1px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-standard) var(--ease-spring);
+  box-shadow: 0 0 6px var(--trail-glow);
+}
+.nav-item a.active::after { transform: scaleX(1); }
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.nav-badge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(61,158,255,0.12);
+  border: 1px solid rgba(61,158,255,0.25);
+  color: var(--electric-blue);
+  cursor: none;
+}
+
+.nav-icon-btn {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--cool-gray);
+  display: flex; align-items: center; justify-content: center;
+  cursor: none;
+  font-size: 15px;
+  transition: all var(--dur-quick) ease;
+}
+.nav-icon-btn:hover {
+  border-color: var(--border-active);
+  color: var(--warm-white);
+  background: rgba(255,255,255,0.04);
+}
+
+/* ============================================================
+   MAIN CONTENT
+   ============================================================ */
+#main-content {
+  padding-top: 64px;
+  min-height: 100vh;
+}
+
+/* ============================================================
+   ONBOARDING MODAL
+   ============================================================ */
+#onboarding-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(7,13,26,0.92);
+  backdrop-filter: blur(10px);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn var(--dur-dramatic) var(--ease-dramatic) both;
+}
+#onboarding-modal {
+  width: 480px;
+  max-width: calc(100vw - 32px);
+  background: var(--bg-surface-2);
+  border: 1px solid rgba(61,158,255,0.18);
+  border-radius: 18px;
+  padding: var(--space-12);
+  box-shadow: 0 40px 80px rgba(7,13,26,0.85),
+              0 0 0 1px rgba(61,158,255,0.08),
+              inset 0 1px 0 rgba(255,255,255,0.04);
+  animation: slideUp var(--dur-dramatic) var(--ease-spring) 0.1s both;
+  position: relative;
+  overflow: hidden;
+}
+#onboarding-modal::before {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(ellipse at 60% 20%,
+    rgba(61,158,255,0.06) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.modal-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--electric-blue);
+  margin-bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.modal-label::before {
+  content: '';
+  width: 14px; height: 1.5px;
+  background: var(--electric-blue);
+  display: block;
+}
+
+.modal-title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--warm-white);
+  margin-bottom: var(--space-2);
+}
+.modal-subtitle {
+  font-size: 15px;
+  color: var(--cool-gray);
+  line-height: 1.55;
+  margin-bottom: var(--space-8);
+}
+
+.form-group { margin-bottom: var(--space-6); }
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cool-gray);
+  margin-bottom: var(--space-2);
+  letter-spacing: 0.01em;
+}
+
+.age-input-wrap { position: relative; }
+.age-input-wrap svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-blue);
+  pointer-events: none;
+  width: 16px; height: 16px;
+}
+#age-input {
+  width: 100%;
+  height: 52px;
+  padding: 0 16px 0 42px;
+  background: rgba(255,255,255,0.025);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--warm-white);
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color var(--dur-quick) ease,
+              box-shadow var(--dur-quick) ease;
+  cursor: none;
+}
+#age-input:focus {
+  border-color: var(--electric-blue);
+  box-shadow: 0 0 0 3px rgba(61,158,255,0.15),
+              0 0 20px rgba(61,158,255,0.08);
+}
+#age-input::placeholder { color: var(--muted-blue); }
+#age-input::-webkit-inner-spin-button { display: none; }
+
+.gen-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.gen-chip {
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255,255,255,0.02);
+  color: var(--cool-gray);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: none;
+  transition: all var(--dur-quick) ease;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+}
+.gen-chip:hover {
+  border-color: var(--border-active);
+  color: var(--warm-white);
+  background: rgba(255,255,255,0.04);
+}
+.gen-chip.selected {
+  border-color: var(--electric-blue);
+  background: rgba(61,158,255,0.1);
+  color: var(--electric-blue);
+  box-shadow: 0 0 0 1px rgba(61,158,255,0.2),
+              0 4px 16px rgba(61,158,255,0.12);
+}
+.gen-chip-icon { font-size: 16px; }
+.gen-chip-label { font-weight: 600; }
+.gen-chip-age { font-size: 11px; color: var(--muted-blue); margin-top: 1px; }
+
+.cta-btn {
+  width: 100%;
+  height: 52px;
+  background: linear-gradient(135deg, #3D9EFF 0%, #2A7FE8 100%);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: none;
+  margin-top: var(--space-6);
+  transition: all var(--dur-quick) ease;
+  box-shadow: 0 8px 24px rgba(61,158,255,0.3),
+              0 2px 8px rgba(61,158,255,0.2);
+  position: relative;
+  overflow: hidden;
+}
+.cta-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0);
+  transition: background var(--dur-quick) ease;
+}
+.cta-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(61,158,255,0.4); }
+.cta-btn:hover::after { background: rgba(255,255,255,0.06); }
+.cta-btn:active { transform: translateY(0) scale(0.99); }
+
+/* ============================================================
+   SETTINGS PANEL
+   ============================================================ */
+#settings-panel {
+  position: fixed;
+  bottom: var(--space-5);
+  right: var(--space-5);
+  width: 320px;
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: var(--space-5);
+  z-index: 400;
+  box-shadow: 0 24px 64px rgba(7,13,26,0.7),
+              0 0 0 1px rgba(61,158,255,0.06);
+  transform: translateY(calc(100% + 20px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--dur-smooth) var(--ease-spring),
+              opacity var(--dur-smooth) ease;
+}
+#settings-panel.open {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: all;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.settings-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--warm-white);
+}
+.settings-close {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--cool-gray);
+  cursor: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  transition: all var(--dur-quick) ease;
+}
+.settings-close:hover { background: rgba(255,255,255,0.06); color: var(--warm-white); }
+
+.settings-section { margin-bottom: var(--space-5); }
+.settings-section-title {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-blue);
+  margin-bottom: var(--space-3);
+  font-family: var(--font-mono);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) 0;
+}
+.setting-label {
+  font-size: 13px;
+  color: var(--cool-gray);
+  font-weight: 500;
+}
+
+/* Toggle switch */
+.toggle {
+  position: relative;
+  width: 40px; height: 22px;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0.08);
+  border-radius: 11px;
+  cursor: none;
+  transition: background var(--dur-quick) ease;
+  border: 1px solid var(--border-subtle);
+}
+.toggle input:checked + .toggle-track {
+  background: rgba(61,158,255,0.25);
+  border-color: var(--electric-blue);
+}
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--cool-gray);
+  transition: transform var(--dur-quick) var(--ease-spring),
+              background var(--dur-quick) ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+.toggle input:checked + .toggle-track::after {
+  transform: translateX(18px);
+  background: var(--electric-blue);
+  box-shadow: 0 0 8px var(--blue-glow);
+}
+
+/* Slider */
+.slider-wrap { display: flex; align-items: center; gap: var(--space-2); }
+.slider-wrap input[type="range"] {
+  -webkit-appearance: none;
+  width: 120px; height: 4px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px;
+  outline: none;
+  cursor: none;
+}
+.slider-wrap input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--electric-blue);
+  box-shadow: 0 0 8px var(--blue-glow);
+  cursor: none;
+}
+.slider-val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-blue);
+  min-width: 28px;
+  text-align: right;
+}
+
+/* ============================================================
+   PAGES
+   ============================================================ */
+.page { display: none; }
+.page.active { display: block; animation: pageFadeIn var(--dur-smooth) var(--ease-dramatic) both; }
+
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* HOME PAGE */
+#page-home {
+  min-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8);
+  text-align: center;
+  position: relative;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: rgba(61,158,255,0.1);
+  border: 1px solid rgba(61,158,255,0.2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--electric-blue);
+  margin-bottom: var(--space-6);
+  animation: fadeInDown var(--dur-dramatic) var(--ease-dramatic) 0.2s both;
+}
+.hero-eyebrow-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint-glow);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(42px, 7vw, 76px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--warm-white);
+  max-width: 820px;
+  animation: fadeInDown var(--dur-dramatic) var(--ease-dramatic) 0.35s both;
+  margin-bottom: var(--space-6);
+}
+.hero-title .accent {
+  background: linear-gradient(135deg, var(--electric-blue), var(--trail-primary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-sub {
+  font-size: 17px;
+  color: var(--cool-gray);
+  max-width: 540px;
+  line-height: 1.65;
+  animation: fadeInDown var(--dur-dramatic) var(--ease-dramatic) 0.5s both;
+  margin-bottom: var(--space-10);
+}
+
+.hero-actions {
+  display: flex;
+  gap: var(--space-3);
+  animation: fadeInDown var(--dur-dramatic) var(--ease-dramatic) 0.65s both;
+}
+
+.btn-primary {
+  padding: 13px 28px;
+  background: linear-gradient(135deg, var(--electric-blue), #2A7FE8);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: none;
+  transition: all var(--dur-quick) ease;
+  box-shadow: 0 8px 24px rgba(61,158,255,0.3);
+  display: flex; align-items: center; gap: var(--space-2);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(61,158,255,0.4); }
+.btn-primary:active { transform: translateY(0); }
+
+.btn-ghost {
+  padding: 13px 28px;
+  background: transparent;
+  color: var(--cool-gray);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: none;
+  transition: all var(--dur-quick) ease;
+  display: flex; align-items: center; gap: var(--space-2);
+}
+.btn-ghost:hover {
+  border-color: var(--border-active);
+  color: var(--warm-white);
+  background: rgba(255,255,255,0.03);
+}
+
+.hero-stats {
+  display: flex;
+  gap: var(--space-10);
+  margin-top: var(--space-16);
+  animation: fadeInDown var(--dur-dramatic) var(--ease-dramatic) 0.8s both;
+}
+.stat-item { text-align: center; }
+.stat-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--warm-white);
+  letter-spacing: -0.02em;
+}
+.stat-num span { color: var(--electric-blue); }
+.stat-label { font-size: 12px; color: var(--muted-blue); margin-top: 3px; font-weight: 500; }
+
+/* EXPLORE PAGE */
+#page-explore {
+  padding: var(--space-12) var(--space-8);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.page-header {
+  margin-bottom: var(--space-10);
+}
+.page-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--trail-primary);
+  margin-bottom: var(--space-3);
+}
+.page-title {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--warm-white);
+  margin-bottom: var(--space-3);
+}
+.page-desc { font-size: 16px; color: var(--cool-gray); max-width: 520px; line-height: 1.6; }
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+.feature-card {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: var(--space-6);
+  transition: all var(--dur-standard) ease;
+  cursor: none;
+  position: relative;
+  overflow: hidden;
+}
+.feature-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(61,158,255,0.06) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity var(--dur-standard) ease;
+}
+.feature-card:hover {
+  border-color: rgba(61,158,255,0.3);
+  transform: translateY(-3px);
+  box-shadow: 0 16px 48px rgba(7,13,26,0.5),
+              0 0 0 1px rgba(61,158,255,0.1);
+}
+.feature-card:hover::before { opacity: 1; }
+
+.feature-icon {
+  width: 44px; height: 44px;
+  border-radius: 10px;
+  background: rgba(61,158,255,0.1);
+  border: 1px solid rgba(61,158,255,0.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px;
+  margin-bottom: var(--space-4);
+  transition: box-shadow var(--dur-standard) ease;
+}
+.feature-card:hover .feature-icon {
+  box-shadow: 0 0 20px rgba(61,158,255,0.2);
+}
+.feature-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--warm-white);
+  margin-bottom: var(--space-2);
+}
+.feature-desc { font-size: 13px; color: var(--cool-gray); line-height: 1.6; }
+.feature-tag {
+  display: inline-block;
+  margin-top: var(--space-3);
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  background: rgba(77,255,210,0.1);
+  color: var(--mint);
+  border: 1px solid rgba(77,255,210,0.2);
+}
+
+/* DEMO PAGE */
+#page-demo {
+  padding: var(--space-12) var(--space-8);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  margin-top: var(--space-8);
+}
+.demo-card {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: var(--space-6);
+}
+.demo-card-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--warm-white);
+  margin-bottom: var(--space-4);
+}
+.demo-sandbox {
+  height: 200px;
+  background: rgba(255,255,255,0.02);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-blue);
+  font-size: 13px;
+  position: relative;
+  overflow: hidden;
+  cursor: none;
+}
+.demo-sandbox-label { z-index: 2; pointer-events: none; }
+
+/* Profile display */
+.profile-display {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: var(--space-6);
+  margin-top: var(--space-6);
+}
+.profile-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid rgba(30,48,80,0.5);
+}
+.profile-row:last-child { border-bottom: none; }
+.profile-key { font-family: var(--font-mono); font-size: 12px; color: var(--muted-blue); }
+.profile-val { font-size: 13px; font-weight: 500; color: var(--warm-white); }
+.profile-val.accent { color: var(--electric-blue); }
+.profile-val.mint { color: var(--mint); }
+
+/* ABOUT PAGE */
+#page-about {
+  padding: var(--space-12) var(--space-8);
+  max-width: 720px;
+  margin: 0 auto;
+}
+.about-section { margin-bottom: var(--space-10); }
+.about-section-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--warm-white);
+  margin-bottom: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.about-section-title::before {
+  content: '';
+  width: 20px; height: 2px;
+  background: var(--trail-primary);
+  box-shadow: 0 0 8px var(--trail-glow);
+  display: block;
+}
+.about-text { font-size: 15px; color: var(--cool-gray); line-height: 1.75; }
+.tech-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.tech-chip {
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border-subtle);
+  color: var(--cool-gray);
+}
+
+/* ============================================================
+   STATUS BAR (bottom)
+   ============================================================ */
+#status-bar {
+  position: fixed;
+  bottom: var(--space-5);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 8px 18px;
+  background: rgba(13,24,41,0.9);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-blue);
+  z-index: 200;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(7,13,26,0.4);
+}
+.status-item { display: flex; align-items: center; gap: 5px; }
+.status-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 5px var(--mint-glow);
+  animation: pulse 2s ease-in-out infinite;
+}
+#fps-counter { color: var(--electric-blue); }
+#particle-counter { color: var(--trail-primary); }
+
+/* ============================================================
+   HEATMAP TOGGLE BUTTON
+   ============================================================ */
+#heatmap-btn {
+  position: fixed;
+  bottom: var(--space-5);
+  left: var(--space-5);
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(13,24,41,0.9);
+  backdrop-filter: blur(12px);
+  color: var(--cool-gray);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  cursor: none;
+  z-index: 200;
+  transition: all var(--dur-quick) ease;
+}
+#heatmap-btn:hover, #heatmap-btn.active {
+  border-color: rgba(61,158,255,0.4);
+  color: var(--electric-blue);
+  box-shadow: 0 0 12px var(--blue-glow-sm);
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast-container {
+  position: fixed;
+  top: 80px;
+  right: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  z-index: 600;
+}
+.toast {
+  padding: 12px 18px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--warm-white);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-shadow: 0 8px 24px rgba(7,13,26,0.4);
+  animation: slideInRight var(--dur-standard) var(--ease-spring) both;
+  max-width: 280px;
+}
+.toast.removing { animation: slideOutRight var(--dur-standard) var(--ease-standard) both; }
+.toast-icon { font-size: 15px; }
+
+/* ============================================================
+   ANIMATIONS
+   ============================================================ */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(28px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideOutRight {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(20px); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.6; transform: scale(0.85); }
+}
+@keyframes ripple {
+  from { transform: scale(0); opacity: 0.6; }
+  to   { transform: scale(2.5); opacity: 0; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Ripple effect on click */
+.ripple-effect {
+  position: fixed;
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  border: 1.5px solid var(--trail-primary);
+  pointer-events: none;
+  z-index: 9998;
+  transform: translate(-50%, -50%) scale(0);
+  animation: ripple 0.5s var(--ease-dramatic) forwards;
+  box-shadow: 0 0 12px var(--trail-glow);
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 640px) {
+  .nav-items { display: none; }
+  #onboarding-modal { padding: var(--space-8); }
+  .hero-stats { gap: var(--space-6); }
+  .stat-num { font-size: 22px; }
+  .demo-grid { grid-template-columns: 1fr; }
+  #status-bar { font-size: 10px; gap: var(--space-3); padding: 6px 12px; }
+}
+
+/* ============================================================
+   ACCESSIBILITY FOCUS STYLES
+   ============================================================ */
+:focus-visible {
+  outline: 2px solid var(--electric-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ============================================================
+   SIDE MENU & NEW SETTINGS COMPONENTS
+   ============================================================ */
+#side-menu-backdrop {
+  position: fixed; inset: 0; background: rgba(7,13,26,0.6);
+  backdrop-filter: blur(4px); z-index: 300; opacity: 0;
+  pointer-events: none; transition: opacity 300ms ease;
+}
+#side-menu-backdrop.open { opacity: 1; pointer-events: all; }
+
+#side-menu {
+  position: fixed; top: 0; left: 0; width: 280px; height: 100vh;
+  background: var(--bg-surface-1); border-right: 1px solid var(--border-subtle);
+  z-index: 301; transform: translateX(-100%);
+  transition: transform 320ms cubic-bezier(0.32,0,0.17,1);
+  display: flex; flex-direction: column; padding: var(--space-6) 0;
+}
+#side-menu.open { transform: translateX(0); }
+
+.side-menu-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 var(--space-5); margin-bottom: var(--space-6);
+}
+.side-menu-title { font-family: var(--font-display); font-weight: 600; color: var(--warm-white); }
+#side-menu-close {
+  background: transparent; border: none; color: var(--cool-gray); cursor: none;
+  font-size: 16px; padding: var(--space-2);
+  transition: color 150ms ease;
+}
+#side-menu-close:hover { color: var(--electric-blue); }
+
+.side-menu-items { list-style: none; flex-grow: 1; }
+.side-menu-item {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-3) var(--space-5); height: 48px; color: var(--cool-gray);
+  font-size: 15px; font-weight: 500; text-decoration: none; cursor: none;
+  transition: all 150ms ease; border-left: 3px solid transparent;
+}
+.side-menu-item:hover {
+  background: rgba(255,255,255,0.03); color: var(--warm-white);
+  transform: translateX(2px);
+}
+.side-menu-item.active {
+  border-left-color: var(--electric-blue); background: rgba(61,158,255,0.08); color: var(--electric-blue);
+}
+.side-menu-footer { margin-top: auto; }
+
+.settings-select {
+  height: 28px; background: var(--bg-surface-3);
+  border: 1px solid var(--border-subtle); color: var(--cool-gray);
+  border-radius: 6px; font-size: 12px; font-family: var(--font-mono);
+  outline: none; cursor: none; padding: 0 8px;
+}
+.seg-ctrl { display: flex; gap: 2px; }
+.seg-ctrl button {
+  height: 24px; padding: 0 8px; border-radius: 4px;
+  border: 1px solid var(--border-subtle); background: transparent;
+  color: var(--muted-blue); font-size: 10px; font-family: var(--font-mono); cursor: none;
+}
+.seg-ctrl button.active {
+  background: rgba(61,158,255,0.15);
+  border-color: var(--electric-blue); color: var(--electric-blue);
+}
+
+body.keyboard-nav { cursor: auto !important; }
+body.keyboard-nav #cursor-outer, body.keyboard-nav #cursor-inner { display: none !important; }
+body.keyboard-nav .magnetic:focus {
+  outline: 2px solid var(--electric-blue); outline-offset: 3px;
+}
+</style>
+</head>
+<body>
+
+<!-- CANVAS LAYERS -->
+<canvas id="heatmap-canvas"></canvas>
+<canvas id="depth-canvas" style="position:fixed;inset:0;pointer-events:none;z-index:1;mix-blend-mode:screen;opacity:0.4;"></canvas>
+<canvas id="particle-canvas"></canvas>
+
+<!-- CURSOR OVERLAY -->
+<div id="cursor-outer"></div>
+<div id="cursor-inner"></div>
+
+<!-- APP -->
+<div id="app">
+
+  <!-- NAVBAR -->
+  <nav id="navbar">
+    <a href="#" class="nav-logo magnetic" data-nav="home">
+      <div class="nav-logo-icon">✦</div>
+      Luma<span>Nav</span>
+    </a>
+    <ul class="nav-items">
+      <li class="nav-item"><a href="#" class="active magnetic" data-nav="home">Home</a></li>
+      <li class="nav-item"><a href="#" class="magnetic" data-nav="explore">Explore</a></li>
+      <li class="nav-item"><a href="#" class="magnetic" data-nav="demo">Demo</a></li>
+      <li class="nav-item"><a href="#" class="magnetic" data-nav="about">About</a></li>
+    </ul>
+    <div class="nav-actions">
+      <span class="nav-badge" id="gen-badge">Gen Z</span>
+      <button class="nav-icon-btn magnetic" id="settings-btn" title="Settings (Shift+S)" aria-label="Open settings">⚙</button>
+      <button class="nav-icon-btn magnetic" id="side-menu-btn" aria-label="Open menu">☰</button>
+    </div>
+  </nav>
+
+  <div id="side-menu-backdrop"></div>
+  <nav id="side-menu" role="navigation" aria-label="Main navigation">
+    <div class="side-menu-header">
+      <span class="side-menu-title">Navigation</span>
+      <button id="side-menu-close" aria-label="Close menu">✕</button>
+    </div>
+    <ul class="side-menu-items">
+      <li><a data-nav="home" class="side-menu-item magnetic">
+        <span class="side-item-icon">⌂</span>
+        <span class="side-item-label">Home</span>
+      </a></li>
+      <li><a data-nav="explore" class="side-menu-item magnetic">
+        <span class="side-item-icon">✦</span>
+        <span class="side-item-label">Explore</span>
+      </a></li>
+      <li><a data-nav="demo" class="side-menu-item magnetic">
+        <span class="side-item-icon">◎</span>
+        <span class="side-item-label">Demo</span>
+      </a></li>
+      <li><a data-nav="about" class="side-menu-item magnetic">
+        <span class="side-item-icon">○</span>
+        <span class="side-item-label">About</span>
+      </a></li>
+    </ul>
+    <div class="side-menu-footer" id="side-menu-footer">
+      <div style="padding: 16px 20px; border-top: 1px solid var(--border-subtle)">
+        <div style="font-size:11px;font-family:var(--font-mono);color:var(--muted-blue)">Active Profile</div>
+        <div id="side-footer-gen" style="font-size:14px;font-weight:600;color:var(--electric-blue);margin-top:4px;">Gen Z</div>
+        <div id="side-footer-uid" style="font-size:10px;color:var(--muted-blue);font-family:var(--font-mono);margin-top:2px;"></div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main id="main-content">
+
+    <!-- HOME PAGE -->
+    <section id="page-home" class="page active">
+      <div class="hero-eyebrow">
+        <span class="hero-eyebrow-dot"></span>
+        Intelligent Navigation System v1.0
+      </div>
+      <h1 class="hero-title">Navigate with <span class="accent">living light.</span></h1>
+      <p class="hero-sub">
+        LumaNav transforms cursor movement into a fluid, intelligent experience —
+        glow trails respond to your presence, menus magnetically attract your intent.
+      </p>
+      <div class="hero-actions">
+        <button class="btn-primary magnetic" data-nav="explore">
+          ✦ Explore Features
+        </button>
+        <button class="btn-ghost magnetic" data-nav="demo">
+          ◎ Live Demo
+        </button>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <div class="stat-num" id="stat-fps"><span>60</span></div>
+          <div class="stat-label">FPS Target</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num"><span>500</span></div>
+          <div class="stat-label">Max Particles</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num"><span>4</span></div>
+          <div class="stat-label">Gen Profiles</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num"><span id="stat-visits">0</span></div>
+          <div class="stat-label">Your Trail Points</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXPLORE PAGE -->
+    <section id="page-explore" class="page">
+      <div class="page-header">
+        <div class="page-eyebrow">Core Features</div>
+        <h2 class="page-title">The intelligence behind the glow</h2>
+        <p class="page-desc">Every interaction is driven by a dedicated engine working in concert.</p>
+      </div>
+      <div class="features-grid" id="features-grid"></div>
+    </section>
+
+    <!-- DEMO PAGE -->
+    <section id="page-demo" class="page">
+      <div class="page-header">
+        <div class="page-eyebrow">Interactive Sandbox</div>
+        <h2 class="page-title">See it in action</h2>
+        <p class="page-desc">Your current personalized profile and live system state.</p>
+      </div>
+      <div class="demo-grid">
+        <div class="demo-card">
+          <div class="demo-card-title">Trail Sandbox</div>
+          <div class="demo-sandbox" id="demo-sandbox">
+            <canvas id="demo-canvas" style="position:absolute;inset:0;width:100%;height:100%;border-radius:9px;"></canvas>
+            <div class="demo-sandbox-label" style="pointer-events:none;z-index:2">Move cursor here ↑</div>
+          </div>
+        </div>
+        <div class="demo-card">
+          <div class="demo-card-title">Sound Lab</div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+            <button class="btn-ghost magnetic" style="width:100%" id="sound-hover-btn">▶ Play Hover Sound</button>
+            <button class="btn-ghost magnetic" style="width:100%" id="sound-click-btn">▶ Play Click Sound</button>
+            <button class="btn-ghost magnetic" style="width:100%" id="sound-nav-btn">▶ Play Navigation Sound</button>
+            <button class="btn-ghost magnetic" style="width:100%" id="sound-ambient-btn">▶ Play Ambient Tone</button>
+          </div>
+        </div>
+      </div>
+      <div class="profile-display" id="profile-display"></div>
+    </section>
+
+    <!-- ABOUT PAGE -->
+    <section id="page-about" class="page">
+      <div class="about-section">
+        <h2 class="about-section-title">What is LumaNav?</h2>
+        <p class="about-text">
+          LumaNav is an intelligent navigation system designed for modern gaming and interactive
+          web applications. It transforms the passive act of cursor movement into an immersive,
+          responsive experience — every position, velocity, and intent is read by the system
+          and reflected through light, sound, and motion.
+        </p>
+      </div>
+      <div class="about-section">
+        <h2 class="about-section-title">Technology Stack</h2>
+        <p class="about-text">Built with precision using web-native technologies — no heavy frameworks, no compromises on performance.</p>
+        <div class="tech-chips">
+          <span class="tech-chip">Vanilla JS (ES2022)</span>
+          <span class="tech-chip">Canvas 2D API</span>
+          <span class="tech-chip">Three.js</span>
+          <span class="tech-chip">Web Audio API</span>
+          <span class="tech-chip">requestAnimationFrame</span>
+          <span class="tech-chip">CSS Custom Properties</span>
+          <span class="tech-chip">localStorage API</span>
+          <span class="tech-chip">Node.js + Express</span>
+          <span class="tech-chip">MongoDB</span>
+          <span class="tech-chip">JWT Auth</span>
+        </div>
+      </div>
+      <div class="about-section">
+        <h2 class="about-section-title">Design Principles</h2>
+        <p class="about-text">
+          Refined, not flashy. Intelligent, not gimmicky. LumaNav's design is rooted in a
+          deep navy palette with carefully calibrated electric blue, mint green, and soft violet
+          accents — colors that evoke precision and depth without resorting to heavy neon aesthetics.
+          Every parameter — particle count, trail color, sound pitch, animation speed — adapts
+          to your age group and personal preferences.
+        </p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- STATUS BAR -->
+<div id="status-bar">
+  <div class="status-item">
+    <span class="status-dot"></span>
+    <span>LumaNav Active</span>
+  </div>
+  <div class="status-item">FPS: <span id="fps-counter">60</span></div>
+  <div class="status-item">Particles: <span id="particle-counter">0</span></div>
+  <div class="status-item" id="gen-status">Gen Z</div>
+</div>
+
+<!-- HEATMAP TOGGLE -->
+<button id="heatmap-btn" title="Toggle Heatmap" aria-label="Toggle heatmap overlay">⊞</button>
+
+<!-- SETTINGS PANEL -->
+<div id="settings-panel" role="dialog" aria-label="Settings" aria-modal="true">
+  <div class="settings-header">
+    <span class="settings-title">Settings</span>
+    <button class="settings-close" id="settings-close" aria-label="Close settings">✕</button>
+  </div>
+  <div class="settings-section">
+    <div class="settings-section-title">Motion</div>
+    <div class="setting-row">
+      <span class="setting-label">Reduce Motion</span>
+      <label class="toggle"><input type="checkbox" id="toggle-motion"><span class="toggle-track"></span></label>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Particle Count</span>
+      <div class="seg-ctrl" id="seg-particles">
+        <button data-val="low">Lo</button>
+        <button data-val="medium" class="active">Md</button>
+        <button data-val="high">Hi</button>
+        <button data-val="ultra">4K</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Trail Intensity</span>
+      <div class="slider-wrap">
+        <input type="range" id="slider-intensity" min="0" max="100" value="85">
+        <span class="slider-val" id="val-intensity">85</span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Speed Multiplier</span>
+      <div class="slider-wrap">
+        <input type="range" id="slider-speed" min="50" max="200" value="100">
+        <span class="slider-val" id="val-speed">1.0×</span>
+      </div>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-section-title">Sound</div>
+    <div class="setting-row">
+      <span class="setting-label">Mute All Sounds</span>
+      <label class="toggle"><input type="checkbox" id="toggle-sound"><span class="toggle-track"></span></label>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Volume</span>
+      <div class="slider-wrap">
+        <input type="range" id="slider-volume" min="0" max="100" value="65">
+        <span class="slider-val" id="val-volume">65%</span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Sound Profile</span>
+      <select id="select-sound-profile" class="settings-select">
+        <option value="minimal">Minimal</option>
+        <option value="moderate">Moderate</option>
+        <option value="full">Full</option>
+      </select>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-section-title">Visual</div>
+    <div class="setting-row">
+      <span class="setting-label">Color Theme</span>
+      <select id="select-theme" class="settings-select">
+        <option value="adaptive">Adaptive</option>
+        <option value="electric_blue">Electric Blue</option>
+        <option value="mint">Mint</option>
+        <option value="violet">Violet</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Cursor Size</span>
+      <div class="seg-ctrl" id="seg-cursor">
+        <button data-val="small">S</button>
+        <button data-val="medium" class="active">M</button>
+        <button data-val="large">L</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Show Heatmap</span>
+      <label class="toggle"><input type="checkbox" id="toggle-heatmap"><span class="toggle-track"></span></label>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">High Contrast</span>
+      <label class="toggle"><input type="checkbox" id="toggle-contrast"><span class="toggle-track"></span></label>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Magnet Strength</span>
+      <div class="slider-wrap">
+        <input type="range" id="slider-magnet" min="0" max="200" value="100">
+        <span class="slider-val" id="val-magnet">1.0×</span>
+      </div>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-section-title">Accessibility</div>
+    <div class="setting-row">
+      <span class="setting-label">Keyboard Nav Mode</span>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-keyboard-nav">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container" aria-live="polite"></div>
+
+<!-- ONBOARDING MODAL -->
+<div id="onboarding-backdrop">
+  <div id="onboarding-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-label">Welcome to LumaNav</div>
+    <h2 class="modal-title" id="modal-title">Who's navigating?</h2>
+    <p class="modal-subtitle">Tell us a bit about you and we'll personalize the entire experience — colors, motion, and sound.</p>
+    <div class="form-group">
+      <label class="form-label" for="age-input">Your Age</label>
+      <div class="age-input-wrap">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="8" cy="5" r="3"/>
+          <path d="M2 14c0-3.314 2.686-6 6-6s6 2.686 6 6"/>
+        </svg>
+        <input type="number" id="age-input" placeholder="Enter your age" min="8" max="80" autocomplete="off">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Your Generation</label>
+      <div class="gen-grid">
+        <button class="gen-chip magnetic" data-gen="gen_alpha">
+          <span class="gen-chip-icon">⚡</span>
+          <div><div class="gen-chip-label">Gen Alpha</div><div class="gen-chip-age">Under 14</div></div>
+        </button>
+        <button class="gen-chip magnetic selected" data-gen="gen_z">
+          <span class="gen-chip-icon">✦</span>
+          <div><div class="gen-chip-label">Gen Z</div><div class="gen-chip-age">14 – 27</div></div>
+        </button>
+        <button class="gen-chip magnetic" data-gen="millennial">
+          <span class="gen-chip-icon">◈</span>
+          <div><div class="gen-chip-label">Millennial</div><div class="gen-chip-age">28 – 43</div></div>
+        </button>
+        <button class="gen-chip magnetic" data-gen="boomer">
+          <span class="gen-chip-icon">○</span>
+          <div><div class="gen-chip-label">Boomer+</div><div class="gen-chip-age">44 and over</div></div>
+        </button>
+      </div>
+    </div>
+    <button class="cta-btn magnetic" id="onboarding-submit">Begin Navigation →</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+   EVENT BUS
+   ============================================================ */
+const EventBus = (() => {
+  const listeners = {};
+  return {
+    on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); },
+    off(evt, fn) { if (listeners[evt]) listeners[evt] = listeners[evt].filter(f => f !== fn); },
+    emit(evt, data) { (listeners[evt] || []).forEach(fn => fn(data)); }
+  };
+})();
+
+/* ============================================================
+   STATE MANAGER
+   ============================================================ */
+const State = {
+  user: {
+    age: 22,
+    generation: 'gen_z',
+    onboarded: false,
+    userId: null
+  },
+  prefs: {
+    motionReduced: false,
+    soundEnabled: true,
+    soundMuted: false,
+    volume: 0.65,
+    trailIntensity: 0.85,
+    speedMultiplier: 1.0,
+    magnetStrength: 1.0,
+    showHeatmap: false,
+    highContrast: false,
+  },
+  metrics: {
+    fps: 60,
+    particleCount: 0,
+    totalTrailPoints: 0,
+    peakParticles: 0
+  },
+  session: {
+    id: 'sess-' + Math.random().toString(36).substr(2,9) + '-' + Date.now().toString(36),
+    startTime: Date.now(),
+    interactions: {
+      totalCursorMoves: 0,
+      navHovers: 0,
+      navClicks: 0,
+      settingsOpened: 0,
+      featuresUsed: [],
+      mostVisitedSection: 'home'
+    }
+  },
+
+  load() {
+    try {
+      const saved = localStorage.getItem('lumanav_state_v2');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        Object.assign(this.user, parsed.user || {});
+        Object.assign(this.prefs, parsed.prefs || {});
+        if (!this.user.userId) this.user.userId = this._genId();
+      } else {
+        this.user.userId = this._genId();
+      }
+    } catch(e) {
+      this.user.userId = this._genId();
+    }
+  },
+
+  save() {
+    try {
+      localStorage.setItem('lumanav_state_v2', JSON.stringify({
+        user: this.user,
+        prefs: this.prefs
+      }));
+    } catch(e) {}
+    ApiSync.savePreferences();
+  },
+
+  _genId() {
+    return 'lnv-' + Math.random().toString(36).substr(2,9) + '-' + Date.now().toString(36);
+  }
+};
+
+/* ============================================================
+   THROTTLE UTILITY (must be before ApiSync which uses it)
+   ============================================================ */
+const Throttle = {
+  make(fn, limitMs) {
+    let last = 0;
+    return function(...args) {
+      const now = performance.now();
+      if (now - last < limitMs) return;
+      last = now;
+      return fn.apply(this, args);
+    };
+  }
+};
+
+const Physics = {
+  lerp: (a, b, t) => a + (b - a) * t,
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  dist: (x1, y1, x2, y2) => Math.sqrt((x2-x1)**2 + (y2-y1)**2),
+  decay: (v, lambda, dt) => v * Math.exp(-lambda * dt),
+  predict: (curr, prev, lookahead) => ({
+    x: curr.x + (curr.x - prev.x) * lookahead,
+    y: curr.y + (curr.y - prev.y) * lookahead
+  }),
+  ease: {
+    outCubic: t => 1 - Math.pow(1 - t, 3),
+    outQuint: t => 1 - Math.pow(1 - t, 5),
+    spring: t => {
+      const w = 2 * Math.PI / 0.4;
+      const z = 0.55;
+      return 1 - Math.exp(-z * w * t) * Math.cos(Math.sqrt(1-z*z) * w * t);
+    }
+  }
+};
+
+/* ============================================================
+   API SYNC MODULE
+   ============================================================ */
+const ApiSync = (() => {
+  // Dynamic API_BASE: use current origin in production, localhost in dev
+  const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? `${window.location.origin}/api`
+    : `${window.location.origin}/api`;
+  let lastSave = 0;
+
+  async function authInit() {
+    const { userId, age, generation } = State.user;
+    try {
+      const res = await fetch(`${API_BASE}/auth/init`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, age, generation })
+      });
+      const data = await res.json();
+      if (data.success) localStorage.setItem('lumanav_token', data.token);
+      return data;
+    } catch(e) { console.warn('LumaNav Offline: Auth failed'); return { success: false }; }
+  }
+
+  async function fetchPreferences() {
+    const token = localStorage.getItem('lumanav_token');
+    if (!token) return null;
+    try {
+      const res = await fetch(`${API_BASE}/preferences/${State.user.userId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.status === 401) { await authInit(); return fetchPreferences(); }
+      const data = await res.json();
+      if (data.success) {
+        Object.assign(State.prefs, data.data);
+        EventBus.emit('prefs:synced', State.prefs);
+      }
+    } catch(e) { console.warn('LumaNav Offline: Prefs fetch failed'); }
+  }
+
+  const savePreferences = Throttle.make(async () => {
+    const token = localStorage.getItem('lumanav_token');
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE}/preferences/${State.user.userId}`, {
+        method: 'PUT',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ preferences: State.prefs })
+      });
+      if (res.status === 401) { await authInit(); return savePreferences(); }
+    } catch(e) { console.warn('LumaNav Offline: Prefs save failed'); }
+  }, 2000);
+
+  async function syncHeatmap() {
+    const token = localStorage.getItem('lumanav_token');
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE}/analytics/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({
+          sessionId: State.session.id,
+          sessionDuration: (Date.now() - State.session.startTime) / 1000,
+          heatmapDelta: { version: 2, grid: btoa(String.fromCharCode(...HeatmapTracker.serialize())) },
+          interactions: State.session.interactions,
+          performance: { averageFps: State.metrics.fps, droppedFrames: 0, peakParticleCount: State.metrics.peakParticles }
+        })
+      });
+      if (res.ok) HeatmapTracker.clear();
+    } catch(e) { console.warn('LumaNav Offline: Analytics sync failed'); }
+  }
+
+  function init() {
+    const token = localStorage.getItem('lumanav_token');
+    if (token) fetchPreferences();
+    else authInit().then(r => r.success && fetchPreferences());
+
+    setInterval(syncHeatmap, 120000);
+
+    // Use fetch with keepalive instead of sendBeacon so we can send auth headers
+    window.addEventListener('beforeunload', () => {
+      const token = localStorage.getItem('lumanav_token');
+      if (!token) return;
+      const payload = JSON.stringify({
+        sessionId: State.session.id,
+        sessionDuration: (Date.now() - State.session.startTime) / 1000,
+        interactions: State.session.interactions,
+        performance: { averageFps: State.metrics.fps, peakParticleCount: State.metrics.peakParticles }
+      });
+      try {
+        fetch(`${API_BASE}/analytics/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: payload,
+          keepalive: true
+        });
+      } catch(e) { /* best-effort on unload */ }
+    });
+  }
+
+  return { init, savePreferences, syncHeatmap };
+})();
+
+/* ============================================================
+   GENERATION THEMES
+   ============================================================ */
+const GenThemes = {
+  gen_alpha: {
+    label: 'Gen Alpha', badge: 'Alpha',
+    trailPrimary: '#4DFFD2', trailSecondary: '#FFD94D', trailGlow: 'rgba(77,255,210,0.8)',
+    electricBlue: '#00E5FF',
+    particleCount: 14, speedMul: 1.6,
+    soundPitch: 1.3, soundProfile: 'full',
+    burstCount: 30, burstSpread: 90,
+  },
+  gen_z: {
+    label: 'Gen Z', badge: 'Gen Z',
+    trailPrimary: '#9B8FFF', trailSecondary: '#3D9EFF', trailGlow: 'rgba(155,143,255,0.7)',
+    electricBlue: '#3D9EFF',
+    particleCount: 9, speedMul: 1.0,
+    soundPitch: 1.0, soundProfile: 'moderate',
+    burstCount: 22, burstSpread: 70,
+  },
+  millennial: {
+    label: 'Millennial', badge: 'Millennial',
+    trailPrimary: '#E8F0FF', trailSecondary: '#3D9EFF', trailGlow: 'rgba(232,240,255,0.5)',
+    electricBlue: '#3D9EFF',
+    particleCount: 5, speedMul: 0.75,
+    soundPitch: 0.85, soundProfile: 'minimal',
+    burstCount: 14, burstSpread: 55,
+  },
+  boomer: {
+    label: 'Boomer+', badge: 'Boomer+',
+    trailPrimary: '#3D9EFF', trailSecondary: '#8A9BB5', trailGlow: 'rgba(61,158,255,0.45)',
+    electricBlue: '#3D9EFF',
+    particleCount: 3, speedMul: 0.55,
+    soundPitch: 0.7, soundProfile: 'minimal',
+    burstCount: 8, burstSpread: 40,
+  }
+};
+
+/* ============================================================
+   PROFILE MANAGER
+   ============================================================ */
+const ProfileManager = {
+  ageToGen(age) {
+    if (age < 14) return 'gen_alpha';
+    if (age <= 27) return 'gen_z';
+    if (age <= 43) return 'millennial';
+    return 'boomer';
+  },
+
+  apply(generation) {
+    const theme = GenThemes[generation] || GenThemes.gen_z;
+    const root = document.documentElement;
+    root.dataset.generation = generation;
+
+    root.style.setProperty('--trail-primary', theme.trailPrimary);
+    root.style.setProperty('--trail-secondary', theme.trailSecondary);
+    root.style.setProperty('--trail-glow', theme.trailGlow);
+    root.style.setProperty('--electric-blue', theme.electricBlue);
+    root.style.setProperty('--blue-glow', `rgba(61,158,255,${generation==='gen_alpha'?'0.45':'0.35'})`);
+
+    ParticleEngine.config.baseCount = Math.floor(theme.particleCount * State.prefs.trailIntensity * 1.3);
+    ParticleEngine.config.speedMul = theme.speedMul * State.prefs.speedMultiplier;
+    ParticleEngine.config.burstCount = theme.burstCount;
+    ParticleEngine.config.burstSpread = theme.burstSpread;
+
+    AudioEngine.setPitch(theme.soundPitch);
+
+    // Generation-based spacing adaptation
+    const spacingScale = { gen_alpha: 0.85, gen_z: 1.0, millennial: 1.1, boomer: 1.2 };
+    const scale = spacingScale[generation] || 1.0;
+    root.style.setProperty('--space-4', (16 * scale) + 'px');
+    root.style.setProperty('--space-6', (24 * scale) + 'px');
+    root.style.setProperty('--space-8', (32 * scale) + 'px');
+    root.style.setProperty('--space-12', (48 * scale) + 'px');
+    root.style.setProperty('--nav-font-size', (14 * (0.9 + scale * 0.1)) + 'px');
+    
+    const sizeScale = { gen_alpha: 3.0, gen_z: 3.5, millennial: 4.0, boomer: 4.5 };
+    ParticleEngine.config.particleSize = sizeScale[generation] || 3.5;
+
+    document.querySelectorAll('#gen-badge, #gen-status').forEach(el => el.textContent = theme.badge);
+    if (typeof SideMenu !== 'undefined' && SideMenu.updateFooter) SideMenu.updateFooter();
+
+    EventBus.emit('theme:changed', { generation, theme });
+  }
+};
+
+/* ============================================================
+   PARTICLE ENGINE
+   ============================================================ */
+const ParticleEngine = (() => {
+  let canvas, ctx;
+  let particles = [];
+  let pool = [];
+  let rafId;
+
+  // Cursor state
+  let cx = -200, cy = -200;
+  let px = -200, py = -200;
+  let lastTime = 0;
+  let frameCount = 0, fpsTimer = 0, fps = 60;
+
+  const config = {
+    baseCount: 9,
+    speedMul: 1.0,
+    maxParticles: 500,
+    burstCount: 22,
+    burstSpread: 70,
+    particleLifetime: 600,
+    particleSize: 3.5,
+    trailColor: null,
+    glowColor: null
+  };
+
+  class Particle {
+    constructor() { this.reset(); }
+    reset(x=0, y=0, vx=0, vy=0, size=4, color='#4DFFD2', glow='rgba(77,255,210,0.5)', life=600) {
+      this.x = x; this.y = y;
+      this.vx = vx; this.vy = vy;
+      this.size = size;
+      this.color = color;
+      this.glow = glow;
+      this.opacity = 1;
+      this.life = life;
+      this.maxLife = life;
+      this.alive = true;
+      return this;
+    }
+  }
+
+  function getParticle() {
+    return (pool.pop() || new Particle());
+  }
+
+  function getColors() {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      primary: style.getPropertyValue('--trail-primary').trim() || '#4DFFD2',
+      glow: style.getPropertyValue('--trail-glow').trim() || 'rgba(77,255,210,0.7)'
+    };
+  }
+
+  function spawn(x, y, vx, vy, sizeOverride, colorOverride, lifeOverride) {
+    if (particles.length >= config.maxParticles) return;
+    if (State.prefs.motionReduced) return;
+    const { primary, glow } = getColors();
+    const speedFactor = State.prefs.speedMultiplier * config.speedMul;
+    const p = getParticle().reset(
+      x + (Math.random()-0.5)*4,
+      y + (Math.random()-0.5)*4,
+      (vx + (Math.random()-0.5)*1.5) * speedFactor,
+      (vy + (Math.random()-0.5)*1.5) * speedFactor,
+      sizeOverride || (config.particleSize * (0.5 + Math.random()*1)),
+      colorOverride || primary,
+      glow,
+      (lifeOverride || config.particleLifetime) * (0.7 + Math.random()*0.6)
+    );
+    particles.push(p);
+  }
+
+  function burst(x, y, count, spread, color, glow) {
+    if (State.prefs.motionReduced) return;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const speed = (1 + Math.random() * 3) * (spread / 50);
+      spawn(x, y, Math.cos(angle)*speed, Math.sin(angle)*speed,
+        3 + Math.random()*4, color, glow, 400 + Math.random()*300);
+    }
+    // Ripple effect
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple-effect';
+    ripple.style.left = x + 'px';
+    ripple.style.top = y + 'px';
+    document.body.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 600);
+  }
+
+  function update(dt) {
+    const lambda = 2.5;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx = Physics.decay(p.vx, lambda, dt);
+      p.vy = Physics.decay(p.vy, lambda, dt);
+      p.life -= dt * 1000;
+      p.opacity = Math.pow(Math.max(0, p.life / p.maxLife), 0.6);
+      if (p.life <= 0) {
+        p.alive = false;
+        pool.push(p);
+        particles.splice(i, 1);
+      }
+    }
+  }
+
+  function render() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (State.prefs.motionReduced) return;
+
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = p.opacity * State.prefs.trailIntensity;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = p.glow;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.opacity * 0.5 + p.size * 0.5, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function loop(timestamp) {
+    rafId = requestAnimationFrame(loop);
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    // FPS counter
+    frameCount++;
+    fpsTimer += dt;
+    if (fpsTimer >= 0.5) {
+      fps = Math.round(frameCount / fpsTimer);
+      frameCount = 0; fpsTimer = 0;
+      document.getElementById('fps-counter').textContent = fps;
+      document.getElementById('particle-counter').textContent = particles.length;
+      State.metrics.fps = fps;
+    }
+
+    // Emit cursor update
+    EventBus.emit('cursor:tick', { x: cx, y: cy, px, py, dt });
+
+    // Trail generation
+    const speed = Physics.dist(cx, cy, px, py);
+    const count = Math.min(
+      Math.floor(config.baseCount * (0.5 + speed/10) * State.prefs.trailIntensity),
+      Math.floor(config.baseCount * 2)
+    );
+    const predicted = Physics.predict({x:cx,y:cy},{x:px,y:py}, 0.3);
+
+    for (let i = 0; i < count; i++) {
+      spawn(
+        Physics.lerp(px, predicted.x, i/count),
+        Physics.lerp(py, predicted.y, i/count),
+        (cx-px)*0.12 + (Math.random()-0.5)*0.5,
+        (cy-py)*0.12 + (Math.random()-0.5)*0.5
+      );
+    }
+
+    // Heatmap
+    HeatmapTracker.record(cx, cy);
+
+    update(dt);
+    render();
+    ThreeDepthLayer.tick(particles);
+    State.metrics.peakParticles = Math.max(State.metrics.peakParticles, particles.length);
+
+    // Update stat
+    State.metrics.totalTrailPoints += count;
+    const statEl = document.getElementById('stat-visits');
+    if (statEl && State.metrics.totalTrailPoints % 50 === 0)
+      statEl.textContent = State.metrics.totalTrailPoints.toLocaleString();
+  }
+
+  function resize() {
+    if (!canvas) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    ThreeDepthLayer.resize();
+  }
+
+  function init(c) {
+    canvas = c;
+    ctx = canvas.getContext('2d');
+    ctx.globalCompositeOperation = 'screen';
+    resize();
+    window.addEventListener('resize', resize);
+
+    lastTime = performance.now();
+    loop(lastTime);
+  }
+
+  function updateCursor(x, y) {
+    px = cx; py = cy;
+    cx = x; cy = y;
+  }
+
+  return { init, burst, updateCursor, config, get fps() { return fps; } };
+})();
+
+/* ============================================================
+   DEMO PARTICLE ENGINE (Sandbox)
+   ============================================================ */
+const DemoParticleEngine = (() => {
+  let canvas, ctx, rect;
+  let particles = [];
+  let active = false;
+
+  function init(c) {
+    canvas = c;
+    ctx = canvas.getContext('2d');
+    
+    const container = canvas.parentElement;
+    container.addEventListener('mousemove', e => {
+      if (!active) return;
+      rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      spawn(x, y);
+    });
+
+    container.addEventListener('mouseenter', () => active = true);
+    container.addEventListener('mouseleave', () => active = false);
+
+    loop();
+  }
+
+  function spawn(x, y) {
+    const theme = GenThemes[State.user.generation];
+    for (let i = 0; i < 2; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 2,
+        vy: (Math.random() - 0.5) * 2,
+        life: 1.0,
+        size: Math.random() * 3 + 1,
+        color: theme.trailPrimary
+      });
+    }
+  }
+
+  function loop() {
+    requestAnimationFrame(loop);
+    if (Router.current !== 'demo') return;
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'screen';
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      p.life -= 0.02;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.life * 0.4;
+      ctx.fill();
+    }
+  }
+
+  return { init };
+})();
+
+/* ============================================================
+   THREE.JS DEPTH LAYER (3D Trails)
+   ============================================================ */
+const ThreeDepthLayer = (() => {
+  let scene, camera, renderer, instMesh;
+  let canvas, initialized = false;
+  const MAX_INSTANCES = 200;
+  const dummy = new THREE.Object3D();
+  let cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
+
+  function init(c) {
+    if (typeof THREE === 'undefined') return;
+    canvas = c;
+    scene = new THREE.Scene();
+    camera = new THREE.OrthographicCamera(
+      window.innerWidth / -2, window.innerWidth / 2,
+      window.innerHeight / 2, window.innerHeight / -2,
+      -100, 100
+    );
+
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(1);
+
+    const geometry = new THREE.SphereGeometry(1, 4, 4);
+    const material = new THREE.MeshBasicMaterial({
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.6
+    });
+
+    instMesh = new THREE.InstancedMesh(geometry, material, MAX_INSTANCES);
+    scene.add(instMesh);
+
+    document.addEventListener('mousemove', e => {
+      cursorX = e.clientX; cursorY = e.clientY;
+    });
+
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      initialized = false;
+    }, false);
+
+    initialized = true;
+  }
+
+  function tick(particles) {
+    if (!initialized || State.prefs.motionReduced) return;
+
+    // Camera tilt
+    const targetRotX = (cursorY / window.innerHeight - 0.5) * 0.06;
+    const targetRotY = (cursorX / window.innerWidth - 0.5) * 0.06;
+    camera.rotation.x = Physics.lerp(camera.rotation.x, targetRotX, 0.04);
+    camera.rotation.y = Physics.lerp(camera.rotation.y, targetRotY, 0.04);
+
+    const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--trail-primary').trim();
+    instMesh.material.color.set(primaryColor);
+
+    const count = Math.min(particles.length, MAX_INSTANCES);
+    for (let i = 0; i < MAX_INSTANCES; i++) {
+      if (i < count) {
+        const p = particles[i];
+        const screenX = p.x - window.innerWidth / 2;
+        const screenY = -(p.y - window.innerHeight / 2);
+        
+        // Z varies based on speed
+        const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+        const z = Physics.clamp((speed - 5) * 2, -40, 40);
+        
+        dummy.position.set(screenX, screenY, z);
+        dummy.scale.setScalar(State.user.generation === 'gen_alpha' ? 4 : 3);
+        dummy.updateMatrix();
+        instMesh.setMatrixAt(i, dummy.matrix);
+        
+        // Depth-based opacity
+        const opacity = Physics.lerp(0.6, 0.1, Math.abs(z) / 40);
+        // InstancedMesh color attribute for opacity or material global
+      } else {
+        dummy.position.set(0, 0, -1000);
+        dummy.updateMatrix();
+        instMesh.setMatrixAt(i, dummy.matrix);
+      }
+    }
+    instMesh.instanceMatrix.needsUpdate = true;
+    renderer.render(scene, camera);
+  }
+
+  function resize() {
+    if (!initialized) return;
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.left = window.innerWidth / -2;
+    camera.right = window.innerWidth / 2;
+    camera.top = window.innerHeight / 2;
+    camera.bottom = window.innerHeight / -2;
+    camera.updateProjectionMatrix();
+  }
+
+  function setEnabled(v) {
+    if (canvas) canvas.style.display = v ? 'block' : 'none';
+  }
+
+  return { init, tick, resize, setEnabled };
+})();
+
+/* ============================================================
+   CURSOR OVERLAY
+   ============================================================ */
+const CursorOverlay = (() => {
+  let outerEl, innerEl;
+  let targetX = -200, targetY = -200;
+  let currentX = -200, currentY = -200;
+  let isMagneting = false, magnetX = 0, magnetY = 0;
+
+  function init() {
+    outerEl = document.getElementById('cursor-outer');
+    innerEl = document.getElementById('cursor-inner');
+    if (!outerEl) return;
+
+    document.addEventListener('mousedown', () => document.body.classList.add('cursor-click'));
+    document.addEventListener('mouseup', () => document.body.classList.remove('cursor-click'));
+
+    animate();
+  }
+
+  function updateTarget(x, y) {
+    targetX = x; targetY = y;
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    if (State.prefs.motionReduced) return;
+
+    currentX = Physics.lerp(currentX, targetX + magnetX, 0.14);
+    currentY = Physics.lerp(currentY, targetY + magnetY, 0.14);
+
+    outerEl.style.left = currentX + 'px';
+    outerEl.style.top  = currentY + 'px';
+    innerEl.style.left = targetX + 'px';
+    innerEl.style.top  = targetY + 'px';
+  }
+
+  function setMagnet(dx, dy) {
+    magnetX = Physics.lerp(magnetX, dx, 0.08);
+    magnetY = Physics.lerp(magnetY, dy, 0.08);
+  }
+
+  return { init, setMagnet, updateTarget };
+})();
+
+/* ============================================================
+   MAGNET ENGINE
+   ============================================================ */
+const MagnetEngine = (() => {
+  let elements = [];
+  let cursorX = 0, cursorY = 0;
+
+  function registerAll() {
+    elements = [...document.querySelectorAll('.magnetic')];
+  }
+
+  function tick() {
+    if (State.prefs.motionReduced) return;
+    const strength = State.prefs.magnetStrength;
+    const radius = 80 * strength;
+    let netDx = 0, netDy = 0;
+    let hovering = false;
+
+    for (const el of elements) {
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Physics.dist(cursorX, cursorY, cx, cy);
+
+      if (dist < radius) {
+        const force = ((radius - dist) / radius) ** 1.5 * 10 * strength;
+        netDx += (cx - cursorX) / dist * force;
+        netDy += (cy - cursorY) / dist * force;
+        hovering = true;
+        el.classList.add('mag-near');
+      } else {
+        el.classList.remove('mag-near');
+      }
+    }
+
+    CursorOverlay.setMagnet(netDx, netDy);
+    document.body.classList.toggle('cursor-hover', hovering);
+  }
+
+  function init() {
+    registerAll();
+    EventBus.on('cursor:tick', tick);
+    EventBus.on('nav:changed', () => setTimeout(registerAll, 100));
+  }
+
+  function updateCursor(x, y) {
+    cursorX = x;
+    cursorY = y;
+  }
+
+  return { init, registerAll, updateCursor };
+})();
+
+/* ============================================================
+   AUDIO ENGINE  (Web Audio API – fully procedural)
+   ============================================================ */
+const AudioEngine = (() => {
+  let ctx = null;
+  let masterGain = null;
+  let pitchMod = 1.0;
+
+  const profiles = {
+    gen_alpha:  { hover: 880, click: 1200, nav: 660, ambient: 220 },
+    gen_z:      { hover: 660, click: 880,  nav: 440, ambient: 110 },
+    millennial: { hover: 440, click: 550,  nav: 330, ambient: 82  },
+    boomer:     { hover: 330, click: 440,  nav: 220, ambient: 65  },
+  };
+
+  let reverbBus = null;
+
+  function initReverb() {
+    if (!ctx) return;
+    try {
+      const convolver = ctx.createConvolver();
+      const bufLen = ctx.sampleRate * 2;
+      const irBuf = ctx.createBuffer(2, bufLen, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = irBuf.getChannelData(ch);
+        for (let i = 0; i < bufLen; i++) data[i] = (Math.random()*2-1) * Math.pow(1 - i/bufLen, 2);
+      }
+      convolver.buffer = irBuf;
+      reverbBus = ctx.createGain();
+      reverbBus.gain.value = 0.0;
+      convolver.connect(reverbBus);
+      reverbBus.connect(ctx.destination);
+      AudioEngine.reverbBus = reverbBus;
+    } catch(e) {}
+  }
+
+  function ensureCtx() {
+    if (!ctx) {
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = ctx.createGain();
+        masterGain.gain.value = State.prefs.volume;
+        masterGain.connect(ctx.destination);
+        initReverb();
+      } catch(e) {}
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return !!ctx;
+  }
+
+  function tone(freq, type, attackT, decayT, sustainLevel, releaseT, gain) {
+    if (!ensureCtx()) return;
+    if (State.prefs.soundMuted) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+
+    filter.type = 'lowpass';
+    filter.frequency.value = freq * 6;
+    filter.Q.value = 1.2;
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq * pitchMod, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * pitchMod * 0.8, now + attackT + decayT + releaseT);
+
+    gainNode.gain.setValueAtTime(0, now);
+    gainNode.gain.linearRampToValueAtTime(gain, now + attackT);
+    gainNode.gain.exponentialRampToValueAtTime(Math.max(sustainLevel, 0.001), now + attackT + decayT);
+    gainNode.gain.setValueAtTime(Math.max(sustainLevel, 0.001), now + attackT + decayT);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, now + attackT + decayT + releaseT);
+
+    osc.connect(filter);
+    filter.connect(gainNode);
+    gainNode.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + attackT + decayT + releaseT + 0.05);
+  }
+
+  function noise(duration, gain) {
+    if (!ensureCtx()) return;
+    if (State.prefs.soundMuted) return;
+    const bufSize = ctx.sampleRate * duration;
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random()*2-1)*0.4;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gainNode = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 3000;
+    filter.Q.value = 0.8;
+    gainNode.gain.setValueAtTime(gain, ctx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    src.connect(filter);
+    filter.connect(gainNode);
+    gainNode.connect(masterGain);
+    src.start();
+    src.stop(ctx.currentTime + duration);
+  }
+
+  const sounds = {
+    hover:   () => tone(profiles[State.user.generation]?.hover || 660, 'sine', 0.01, 0.04, 0.02, 0.12, 0.08),
+    click:   () => {
+      tone(profiles[State.user.generation]?.click || 880, 'triangle', 0.005, 0.08, 0.01, 0.15, 0.12);
+      noise(0.08, 0.04);
+    },
+    nav: () => tone(profiles[State.user.generation]?.nav || 440, 'sine', 0.01, 0.1, 0.05, 0.3, 0.1),
+    nav_close: () => tone((profiles[State.user.generation]?.nav || 440) * 0.75, 'sine', 0.01, 0.08, 0.02, 0.2, 0.06),
+    ambient: () => tone(110, 'triangle', 0.5, 2.0, 0.5, 0.02, 0.05)
+  };
+
+  let lastHover = 0;
+  return {
+    play(event) {
+      if (event === 'hover') {
+        const now = Date.now();
+        if (now - lastHover < 120) return;
+        lastHover = now;
+      }
+      if (sounds[event]) sounds[event]();
+    },
+    setPitch(mod) { pitchMod = mod; },
+    setVolume(v) {
+      if (masterGain) masterGain.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
+    },
+    setProfile(profile) {
+      State.prefs.soundProfile = profile;
+      if (!masterGain) return;
+      const gains = { minimal: 0.4, moderate: 1.0, full: 1.4 };
+      const g = gains[profile] || 1.0;
+      masterGain.gain.setTargetAtTime(State.prefs.volume * g, ctx.currentTime, 0.05);
+      if (AudioEngine.reverbBus) {
+        AudioEngine.reverbBus.gain.setTargetAtTime(profile === 'full' ? 0.3 : 0.0, ctx.currentTime, 0.1);
+      }
+    },
+    init() {}
+  };
+})();
+
+/* ============================================================
+   HEATMAP TRACKER
+   ============================================================ */
+const HeatmapTracker = (() => {
+  function hexToRgba(hex, alpha) {
+    if (hex.length === 4) {
+      hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+    }
+    const r = parseInt(hex.slice(1,3), 16);
+    const g = parseInt(hex.slice(3,5), 16);
+    const b = parseInt(hex.slice(5,7), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  const RES = 40;
+  let grid = new Uint8Array(RES * RES);
+  let canvas, ctx;
+  let lastRecord = 0;
+  let visible = false;
+  let dwellCell = -1, dwellTimer = 0;
+
+  function cellIdx(x, y) {
+    const cx = Math.floor((x / window.innerWidth) * RES);
+    const cy = Math.floor((y / window.innerHeight) * RES);
+    return Physics.clamp(cy, 0, RES-1) * RES + Physics.clamp(cx, 0, RES-1);
+  }
+
+  function record(x, y) {
+    const now = Date.now();
+    if (now - lastRecord < 500) return;
+    lastRecord = now;
+    const idx = cellIdx(x, y);
+    if (idx === dwellCell) {
+      dwellTimer++;
+      if (dwellTimer >= 2) {
+        grid[idx] = Math.min(255, grid[idx] + 3);
+        dwellTimer = 0;
+      }
+    } else {
+      dwellCell = idx;
+      dwellTimer = 0;
+    }
+  }
+
+  function clear() {
+    grid.fill(0);
+  }
+
+  function render() {
+    if (!ctx || !visible) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cw = canvas.width / RES;
+    const ch = canvas.height / RES;
+    for (let cy = 0; cy < RES; cy++) {
+      for (let cx = 0; cx < RES; cx++) {
+        const heat = grid[cy * RES + cx];
+        if (heat < 8) continue;
+        const x = cx * cw + cw/2;
+        const y = cy * ch + ch/2;
+        const r = cw * 1.4;
+        const alpha = (heat / 255) * 0.55;
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const primary = getComputedStyle(document.documentElement).getPropertyValue('--trail-primary').trim() || '#3D9EFF';
+        grad.addColorStop(0, hexToRgba(primary, alpha));
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x-r, y-r, r*2, r*2);
+      }
+    }
+  }
+
+  function resize() {
+    if (!canvas) return;
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    render();
+  }
+
+  function init(c) {
+    canvas = c;
+    ctx = canvas.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Load from localStorage
+    try {
+      const saved = localStorage.getItem('lumanav_heatmap_v2');
+      if (saved) grid = new Uint8Array(JSON.parse(saved));
+    } catch(e) {}
+
+    // Decay and save on unload
+    window.addEventListener('beforeunload', () => {
+      for (let i = 0; i < grid.length; i++) grid[i] = Math.floor(grid[i] * 0.94);
+      try { localStorage.setItem('lumanav_heatmap_v2', JSON.stringify(Array.from(grid))); } catch(e) {}
+    });
+
+    // Render loop
+    setInterval(render, 1000);
+  }
+
+  function setVisible(v) {
+    visible = v;
+    canvas.style.opacity = v ? '0.22' : '0';
+    if (v) render();
+  }
+
+  function serialize() {
+    return grid;
+  }
+
+  return { init, record, setVisible, render, serialize };
+})();
+
+/* ============================================================
+   TOAST SYSTEM
+   ============================================================ */
+const Toast = {
+  show(msg, icon = 'ℹ', duration = 3000) {
+    const container = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<span class="toast-icon">${icon}</span>${msg}`;
+    container.appendChild(t);
+    setTimeout(() => {
+      t.classList.add('removing');
+      setTimeout(() => t.remove(), 300);
+    }, duration);
+  }
+};
+
+/* ============================================================
+   ROUTER (hash-based)
+   ============================================================ */
+const Router = {
+  current: 'home',
+
+  navigate(page) {
+    if (page === this.current) return;
+    document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-item a').forEach(el => el.classList.remove('active'));
+
+    const pageEl = document.getElementById(`page-${page}`);
+    if (pageEl) { pageEl.classList.add('active'); this.current = page; }
+
+    const navLink = document.querySelector(`[data-nav="${page}"]`);
+    if (navLink) navLink.classList.add('active');
+
+    AudioEngine.play('nav');
+    EventBus.emit('nav:changed', { page });
+    setTimeout(() => MagnetEngine.registerAll(), 80);
+  },
+
+  init() {
+    document.querySelectorAll('[data-nav]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.preventDefault();
+        this.navigate(el.dataset.nav);
+      });
+      el.addEventListener('mouseenter', () => AudioEngine.play('hover'));
+    });
+  }
+};
+
+/* ============================================================
+   SIDE MENU MODULE
+   ============================================================ */
+const SideMenu = (() => {
+  let menu, backdrop, closeBtn, openBtn, footerGen, footerUid;
+
+  function open() {
+    menu.classList.add('open');
+    backdrop.classList.add('open');
+    MagnetEngine.registerAll();
+    AudioEngine.play('nav');
+  }
+
+  function close() {
+    menu.classList.remove('open');
+    backdrop.classList.remove('open');
+    AudioEngine.play('nav_close');
+  }
+
+  function updateFooter() {
+    if (footerGen) footerGen.textContent = GenThemes[State.user.generation]?.label || 'Gen Z';
+    if (footerUid) footerUid.textContent = State.user.userId || '';
+  }
+
+  function init() {
+    menu = document.getElementById('side-menu');
+    backdrop = document.getElementById('side-menu-backdrop');
+    closeBtn = document.getElementById('side-menu-close');
+    openBtn = document.getElementById('side-menu-btn');
+    footerGen = document.getElementById('side-footer-gen');
+    footerUid = document.getElementById('side-footer-uid');
+
+    if (openBtn) openBtn.addEventListener('click', () => { open(); updateFooter(); });
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (backdrop) backdrop.addEventListener('click', close);
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+    menu.querySelectorAll('[data-nav]').forEach(el => {
+      el.addEventListener('click', e => {
+        Router.navigate(el.dataset.nav);
+        close();
+      });
+    });
+
+    EventBus.on('nav:changed', ({ page }) => {
+      menu.querySelectorAll('.side-menu-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.nav === page);
+      });
+    });
+  }
+
+  return { init, open, close, updateFooter };
+})();
+
+/* ============================================================
+   ONBOARDING
+   ============================================================ */
+const Onboarding = {
+  selectedGen: 'gen_z',
+
+  init() {
+    const backdrop = document.getElementById('onboarding-backdrop');
+    const ageInput = document.getElementById('age-input');
+    const genChips = document.querySelectorAll('.gen-chip');
+    const submitBtn = document.getElementById('onboarding-submit');
+
+    // If already onboarded, skip
+    if (State.user.onboarded) {
+      backdrop.style.display = 'none';
+      ProfileManager.apply(State.user.generation);
+      return;
+    }
+
+    // Gen chips
+    genChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        genChips.forEach(c => c.classList.remove('selected'));
+        chip.classList.add('selected');
+        this.selectedGen = chip.dataset.gen;
+        AudioEngine.play('hover');
+      });
+      chip.addEventListener('mouseenter', () => AudioEngine.play('hover'));
+    });
+
+    // Age auto-detect gen
+    ageInput.addEventListener('input', () => {
+      const age = parseInt(ageInput.value);
+      if (age >= 8 && age <= 80) {
+        const detectedGen = ProfileManager.ageToGen(age);
+        genChips.forEach(c => {
+          c.classList.toggle('selected', c.dataset.gen === detectedGen);
+        });
+        this.selectedGen = detectedGen;
+      }
+    });
+
+    // Submit
+    submitBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      console.log('LumaNav: Onboarding submit clicked');
+      
+      const ageValue = ageInput.value.trim();
+      const age = parseInt(ageValue) || 22;
+      State.user.age = Physics.clamp(age, 8, 80);
+      State.user.generation = this.selectedGen;
+      State.user.onboarded = true;
+
+      // Force Immediate Dismissal
+      requestAnimationFrame(() => {
+        backdrop.style.opacity = '0';
+        backdrop.style.transition = 'opacity 0.4s ease';
+        backdrop.style.pointerEvents = 'none';
+        
+        setTimeout(() => { 
+          backdrop.style.display = 'none';
+          backdrop.remove(); // Completely remove to be safe
+          AudioEngine.play('nav');
+          Toast.show(`Welcome, ${GenThemes[this.selectedGen]?.label || 'Navigator'}! Your profile is active.`, '✦', 4000);
+        }, 400);
+      });
+
+      // Background activities
+      try {
+        State.save();
+        ProfileManager.apply(this.selectedGen);
+        if (typeof SideMenu !== 'undefined' && SideMenu.updateFooter) SideMenu.updateFooter();
+      } catch (err) {
+        console.error('LumaNav: Onboarding background tasks failed', err);
+      }
+    });
+  }
+};
+
+/* ============================================================
+   SETTINGS PANEL
+   ============================================================ */
+const SettingsUI = {
+  init() {
+    const panel = document.getElementById('settings-panel');
+    const settingsBtn = document.getElementById('settings-btn');
+    const closeBtn = document.getElementById('settings-close');
+
+    if (settingsBtn) {
+      settingsBtn.addEventListener('click', () => {
+        panel.classList.toggle('open');
+        AudioEngine.play('nav');
+        if (panel.classList.contains('open')) {
+          State.session.interactions.settingsOpened++;
+        }
+      });
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        panel.classList.remove('open');
+        AudioEngine.play('nav_close');
+      });
+    }
+
+    // Keyboard shortcut
+    document.addEventListener('keydown', e => {
+      if (e.shiftKey && e.key === 'S') {
+        panel.classList.toggle('open');
+        if (panel.classList.contains('open')) State.session.interactions.settingsOpened++;
+      }
+    });
+
+    const setupToggle = (id, prefKey, onChange) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.checked = State.prefs[prefKey];
+      el.addEventListener('change', () => {
+        State.prefs[prefKey] = el.checked;
+        if (onChange) onChange(el.checked);
+        State.save();
+      });
+    };
+
+    const setupSlider = (id, valId, prefKey, scale = 1, onChange) => {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      if (!el) return;
+      el.value = Math.round(State.prefs[prefKey] * 100 / scale);
+      if (valEl) valEl.textContent = el.value + (prefKey==='volume'?'%':'');
+      el.addEventListener('input', () => {
+        State.prefs[prefKey] = (el.value / 100) * scale;
+        if (valEl) valEl.textContent = el.value + (prefKey==='volume'?'%':'');
+        if (onChange) onChange(State.prefs[prefKey]);
+        State.save();
+      });
+    };
+
+    setupToggle('toggle-motion', 'motionReduced', (v) => {
+      document.documentElement.dataset.reducedMotion = v;
+      ThreeDepthLayer.setEnabled(!v);
+    });
+
+    setupToggle('toggle-sound', 'soundMuted');
+    setupToggle('toggle-heatmap', 'showHeatmap', (v) => HeatmapTracker.setVisible(v));
+    setupToggle('toggle-contrast', 'highContrast', (v) => document.documentElement.classList.toggle('high-contrast', v));
+    
+    setupSlider('slider-intensity', 'val-intensity', 'trailIntensity', 1, () => ProfileManager.apply(State.user.generation));
+    setupSlider('slider-speed', 'val-speed', 'speedMultiplier', 1, () => ProfileManager.apply(State.user.generation));
+    setupSlider('slider-volume', 'val-volume', 'volume', 1, (v) => AudioEngine.setVolume(v));
+    setupSlider('slider-magnet', 'val-magnet', 'magnetStrength', 1);
+
+    // Theme Select
+    const themeSelect = document.getElementById('select-theme');
+    if (themeSelect) {
+      themeSelect.value = State.prefs.colorTheme || 'adaptive';
+      themeSelect.addEventListener('change', () => {
+        State.prefs.colorTheme = themeSelect.value;
+        if (themeSelect.value === 'adaptive') {
+          ProfileManager.apply(State.user.generation);
+        } else {
+          const themes = {
+            electric_blue: { p: '#3D9EFF', s: '#2A7FE8' },
+            mint: { p: '#4DFFD2', s: '#3DCCAA' },
+            violet: { p: '#9B8FFF', s: '#7B6FDF' }
+          };
+          const t = themes[themeSelect.value];
+          const root = document.documentElement;
+          root.style.setProperty('--trail-primary', t.p);
+          root.style.setProperty('--trail-secondary', t.s);
+          root.style.setProperty('--trail-glow', t.p + '80');
+        }
+        State.save();
+      });
+    }
+
+    // Sound Profile Select
+    const soundProfileSelect = document.getElementById('select-sound-profile');
+    if (soundProfileSelect) {
+      soundProfileSelect.value = State.prefs.soundProfile || 'moderate';
+      soundProfileSelect.addEventListener('change', () => {
+        AudioEngine.setProfile(soundProfileSelect.value);
+        State.save();
+      });
+    }
+
+    // Keyboard Nav Toggle
+    setupToggle('toggle-keyboard-nav', 'keyboardNavMode', (v) => {
+      document.body.classList.toggle('keyboard-nav', v);
+      document.querySelectorAll('.magnetic').forEach(el => {
+        if (!['BUTTON', 'A', 'INPUT', 'SELECT'].includes(el.tagName)) el.tabIndex = v ? 0 : -1;
+      });
+    });
+
+    // Segmented Controls
+    const setupSegment = (id, prefKey, callback) => {
+      const container = document.getElementById(id);
+      if (!container) return;
+      const btns = container.querySelectorAll('button');
+      const val = State.prefs[prefKey] || 'medium';
+      
+      const update = (selectedVal) => {
+        btns.forEach(b => b.classList.toggle('active', b.dataset.val === selectedVal));
+        State.prefs[prefKey] = selectedVal;
+        if (callback) callback(selectedVal);
+        State.save();
+      };
+      
+      btns.forEach(b => b.addEventListener('click', () => update(b.dataset.val)));
+      update(val);
+    };
+
+    setupSegment('seg-particles', 'particleCount', (val) => {
+      const mults = { low: 0.4, medium: 1.0, high: 1.6, ultra: 2.2 };
+      const base = GenThemes[State.user.generation]?.particleCount || 8;
+      ParticleEngine.config.baseCount = Math.floor(base * mults[val]);
+    });
+
+    setupSegment('seg-cursor', 'cursorSize', (val) => {
+      const sizes = { small: { o: 20, i: 3 }, medium: { o: 28, i: 5 }, large: { o: 38, i: 8 } };
+      const s = sizes[val] || sizes.medium;
+      document.documentElement.style.setProperty('--cursor-outer-size', s.o + 'px');
+      document.documentElement.style.setProperty('--cursor-inner-size', s.i + 'px');
+    });
+  }
+};
+
+/* ============================================================
+   FEATURES DATA
+   ============================================================ */
+const features = [
+  { icon: '✦', title: 'Glow Trail Engine', desc: 'Particle-based trail system that responds to cursor speed, direction, and interaction — each movement paints light across the interface.', tag: 'Core' },
+  { icon: '⊙', title: 'Physics Simulation', desc: 'Velocity decay, exponential falloff, and cubic easing curves deliver natural, physically-grounded particle motion at 60fps.', tag: 'Engine' },
+  { icon: '◎', title: 'Predictive Motion', desc: 'Lookahead vectors extend the trail slightly ahead of the cursor, creating a sense that the system anticipates your intent.', tag: 'AI' },
+  { icon: '◈', title: 'Magnetic Navigation', desc: 'Menu elements generate an attraction field — your cursor is gently pulled toward interactive elements within an 80px radius.', tag: 'UX' },
+  { icon: '♪', title: 'Spatial Audio', desc: 'Procedural Web Audio API tones tuned to your generation profile — hover, click, and navigation each have a distinct, refined sound.', tag: 'Audio' },
+  { icon: '⚡', title: 'Age Personalization', desc: 'Enter your age and generation — particle count, trail color, animation speed, sound pitch, and spacing all adapt instantly.', tag: 'Smart' },
+  { icon: '⊞', title: 'Heatmap Memory', desc: 'Frequently-used navigation paths glow stronger over sessions. Your interaction patterns persist via localStorage with backend sync.', tag: 'Memory' },
+  { icon: '◇', title: '3D Depth Parallax', desc: 'Subtle z-axis variation and camera tilt via Three.js create genuine depth perception in the trail layer without performance cost.', tag: '3D' },
+  { icon: '◬', title: 'Accessibility First', desc: 'Reduce-motion toggle, sound mute, high contrast mode, keyboard navigation, and WCAG 2.1 AA compliance — no one is locked out.', tag: 'A11y' },
+];
+
+function buildFeaturesGrid() {
+  const grid = document.getElementById('features-grid');
+  if (!grid) return;
+  grid.innerHTML = features.map(f => `
+    <div class="feature-card magnetic">
+      <div class="feature-icon">${f.icon}</div>
+      <div class="feature-title">${f.title}</div>
+      <div class="feature-desc">${f.desc}</div>
+      <span class="feature-tag">${f.tag}</span>
+    </div>
+  `).join('');
+  grid.querySelectorAll('.feature-card').forEach(el => {
+    el.addEventListener('mouseenter', () => AudioEngine.play('hover'));
+  });
+}
+
+/* ============================================================
+   PROFILE DISPLAY
+   ============================================================ */
+function updateProfileDisplay() {
+  const el = document.getElementById('profile-display');
+  if (!el) return;
+  const gen = State.user.generation;
+  const theme = GenThemes[gen] || GenThemes.gen_z;
+  el.innerHTML = `
+    <div style="font-family:var(--font-display);font-size:16px;font-weight:600;color:var(--warm-white);margin-bottom:12px;">
+      Active Profile
+    </div>
+    ${[
+      ['Generation', `<span class="profile-val accent">${theme.label}</span>`],
+      ['Age', `<span class="profile-val">${State.user.age}</span>`],
+      ['Trail Color', `<span class="profile-val mint" style="color:${theme.trailPrimary}">${theme.trailPrimary}</span>`],
+      ['Particle Count', `<span class="profile-val">${theme.particleCount} base</span>`],
+      ['Speed Multiplier', `<span class="profile-val">${theme.speedMul}×</span>`],
+      ['Sound Profile', `<span class="profile-val accent">${theme.soundProfile}</span>`],
+      ['Sound Pitch', `<span class="profile-val">${theme.soundPitch}×</span>`],
+      ['User ID', `<span class="profile-val" style="font-family:var(--font-mono);font-size:11px;color:var(--muted-blue)">${(State.user.userId||'').substr(0,16)}…</span>`],
+    ].map(([k,v]) => `
+      <div class="profile-row">
+        <span class="profile-key">${k}</span>${v}
+      </div>
+    `).join('')}
+  `;
+}
+
+/* ============================================================
+   DEMO PAGE WIRING
+   ============================================================ */
+function initDemoPage() {
+  const soundButtons = {
+    'sound-hover-btn': 'hover',
+    'sound-click-btn': 'click',
+    'sound-nav-btn':   'nav',
+    'sound-ambient-btn': 'ambient'
+  };
+  Object.entries(soundButtons).forEach(([id, event]) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => { AudioEngine.play(event); });
+  });
+}
+
+/* ============================================================
+   PREFERS-REDUCED-MOTION  (system-level)
+   ============================================================ */
+function checkSystemReducedMotion() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    State.prefs.motionReduced = true;
+    document.documentElement.dataset.reducedMotion = 'true';
+    const toggle = document.getElementById('toggle-motion');
+    if (toggle) toggle.checked = true;
+  }
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init() {
+  State.load();
+  ApiSync.init();
+
+  // Canvases
+  ParticleEngine.init(document.getElementById('particle-canvas'));
+  HeatmapTracker.init(document.getElementById('heatmap-canvas'));
+  ThreeDepthLayer.init(document.getElementById('depth-canvas'));
+  CursorOverlay.init();
+  MagnetEngine.init();
+
+  // UI
+  Router.init();
+  SideMenu.init();
+  Onboarding.init();
+  SettingsUI.init();
+  buildFeaturesGrid();
+  if (typeof SideMenu !== 'undefined' && SideMenu.updateFooter) SideMenu.updateFooter();
+  DemoParticleEngine.init(document.getElementById('demo-canvas'));
+  checkSystemReducedMotion();
+
+  // Apply saved generation theme if returning user
+  if (State.user.onboarded) {
+    ProfileManager.apply(State.user.generation);
+    SideMenu.updateFooter();
+  }
+
+  // Interaction tracking (Throttled Source of Truth)
+  document.addEventListener('mousemove', Throttle.make(e => {
+    const { clientX: x, clientY: y } = e;
+    State.session.interactions.totalCursorMoves++;
+    
+    // Update all engines with new coordinates
+    ParticleEngine.updateCursor(x, y);
+    MagnetEngine.updateCursor(x, y);
+    CursorOverlay.updateTarget(x, y);
+    
+    // Global metric tracking
+    State.metrics.peakParticles = Math.max(State.metrics.peakParticles, ParticleEngine.fps > 0 ? (ParticleEngine.config.baseCount * 2) : 0); 
+  }, 16));
+
+  // Global Click handling
+  document.addEventListener('click', e => {
+    // Safety check for ParticleEngine before calling burst
+    if (typeof ParticleEngine !== 'undefined' && ParticleEngine.burst) {
+      ParticleEngine.burst(e.clientX, e.clientY, ParticleEngine.config.burstCount || 15, ParticleEngine.config.burstSpread || 2);
+    }
+  });
+
+  // Feature tracking
+  EventBus.on('nav:changed', ({ page }) => {
+    if (!State.session.interactions.featuresUsed.includes(page)) {
+      State.session.interactions.featuresUsed.push(page);
+    }
+    // Update most visited (simple frequency map)
+    const visits = State.session.interactions.visits || {};
+    visits[page] = (visits[page] || 0) + 1;
+    State.session.interactions.visits = visits;
+    State.session.interactions.mostVisitedSection = Object.entries(visits).sort((a,b)=>b[1]-a[1])[0][0];
+  });
+
+  // Hover sounds on all nav items
+  document.querySelectorAll('.nav-item a, .btn-primary, .btn-ghost, .magnetic').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      if (el.dataset.nav) State.session.interactions.navHovers++;
+    });
+  });
+
+  // Navigation click tracking
+  EventBus.on('nav:changed', () => {
+    State.session.interactions.navClicks++;
+  });
+
+  // Sound Lab demo buttons
+  const soundBtns = { 'sound-hover-btn': 'hover', 'sound-click-btn': 'click', 'sound-nav-btn': 'nav', 'sound-ambient-btn': 'ambient' };
+  Object.entries(soundBtns).forEach(([id, sound]) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', () => AudioEngine.play(sound));
+  });
+
+  // Keyboard accessibility: Tab + Enter navigation
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.activeElement.dataset.nav) {
+      Router.navigate(document.activeElement.dataset.nav);
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
